@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Test de Precisión de Escritura</title>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap');
+
+:root {
+  --bg:#0b0d10;
+  --panel:#12151b;
+  --border:#1e2230;
+  --text:#e6e8ec;
+  --muted:#9aa0ac;
+  --accent:#7c8cff;
+  --ok:#4caf50;
+  --error:#f05454;
+}
+
+*{box-sizing:border-box}
+
+body{
+  margin:0;
+  height:100vh;
+  background:radial-gradient(circle at top,#111428,var(--bg));
+  font-family:'Inter',sans-serif;
+  color:var(--text);
+  display:flex;
+  justify-content:center;
+  align-items:center;
+}
+
+.app{
+  display:flex;
+  gap:20px;
+}
+
+.panel{
+  width:460px;
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:16px;
+  padding:28px;
+  box-shadow:0 20px 60px rgba(0,0,0,.6);
+}
+
+.stats{
+  width:260px;
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:16px;
+  padding:16px;
+}
+
+h1{
+  font-size:20px;
+  margin-bottom:6px;
+}
+
+.subtitle{
+  font-size:13px;
+  color:var(--muted);
+  margin-bottom:16px;
+}
+
+textarea{
+  width:100%;
+  height:120px;
+  background:#0e1118;
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:14px;
+  color:var(--text);
+  resize:none;
+  outline:none;
+}
+
+button{
+  margin-top:16px;
+  width:100%;
+  padding:12px;
+  background:linear-gradient(135deg,var(--accent),#5f6bff);
+  border:none;
+  border-radius:10px;
+  color:white;
+  cursor:pointer;
+  transition:.2s;
+}
+
+button:hover{
+  transform:translateY(-1px);
+  box-shadow:0 8px 25px rgba(124,140,255,.35);
+}
+
+.secondary{
+  background:#0e1118;
+  border:1px solid var(--border);
+  color:var(--text);
+}
+
+.screen{display:none}
+.screen.active{display:block}
+
+.result{
+  margin-top:14px;
+  font-size:18px;
+  font-weight:600;
+  text-align:center;
+}
+
+.comparison{
+  margin-top:12px;
+  padding:12px;
+  background:#0a0c11;
+  border:1px solid var(--border);
+  border-radius:10px;
+  font-family:monospace;
+  font-size:13px;
+  line-height:1.5;
+  word-wrap:break-word;
+}
+
+.ok{color:var(--ok)}
+.error{color:var(--error)}
+
+.stat-item{
+  background:#0e1118;
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:10px;
+  margin-bottom:10px;
+  font-size:13px;
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- Panel principal -->
+  <div class="panel">
+
+    <!-- Configuración -->
+    <div class="screen active" id="s1">
+      <h1>Configuración del test</h1>
+      <div class="subtitle">Introduce el texto de referencia</div>
+      <textarea id="original"></textarea>
+      <button onclick="iniciar()">Comenzar test</button>
+    </div>
+
+    <!-- Test -->
+    <div class="screen" id="s2">
+      <h1>Test de precisión de escritura</h1>
+      <div class="subtitle">Reproduce el texto de memoria</div>
+      <textarea id="typed" placeholder="Empieza a escribir..."></textarea>
+
+      <button onclick="enviar()">Enviar</button>
+      <button class="secondary" onclick="otroTexto()">Otro texto</button>
+
+      <div class="result" id="result"></div>
+      <div class="comparison" id="comparison"></div>
+    </div>
+
+  </div>
+
+  <!-- Estadísticas personales -->
+  <div class="stats">
+    <h1>Estadísticas personales</h1>
+    <div class="stat-item" id="best">Mejor puntuación: —</div>
+    <div class="stat-item" id="last">Última puntuación: —</div>
+  </div>
+
+</div>
+
+<script>
+let textoOriginal = "";
+
+function normalizar(texto){
+  return texto
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g,"");
+}
+
+function iniciar(){
+  textoOriginal = document.getElementById("original").value;
+  if(!textoOriginal.trim()) return;
+
+  document.getElementById("s1").classList.remove("active");
+  document.getElementById("s2").classList.add("active");
+}
+
+const campoTexto = document.getElementById("typed");
+
+// 🔒 Bloquear copiar / pegar / cortar
+["copy","paste","cut"].forEach(e=>{
+  campoTexto.addEventListener(e, ev => ev.preventDefault());
+});
+
+function enviar(){
+  const escrito = campoTexto.value;
+
+  const o = normalizar(textoOriginal);
+  const t = normalizar(escrito);
+
+  let aciertos = 0;
+  let html = "";
+
+  for(let i=0;i<o.length;i++){
+    if(t[i] === o[i]){
+      aciertos++;
+      html += `<span class="ok">${textoOriginal[i]}</span>`;
+    } else {
+      html += `<span class="error">${textoOriginal[i]}</span>`;
+    }
+  }
+
+  const porcentaje = ((aciertos / o.length) * 100).toFixed(2);
+
+  document.getElementById("result").innerText =
+    `Precisión: ${porcentaje}%`;
+
+  document.getElementById("comparison").innerHTML = html;
+
+  actualizarStats(porcentaje);
+
+  // 🔁 limpiar para reintento
+  campoTexto.value = "";
+}
+
+function actualizarStats(p){
+  const mejor = localStorage.getItem("bestScore");
+  localStorage.setItem("lastScore", p);
+
+  if(!mejor || Number(p) > Number(mejor)){
+    localStorage.setItem("bestScore", p);
+  }
+
+  renderStats();
+}
+
+function renderStats(){
+  document.getElementById("best").innerText =
+    `Mejor puntuación: ${localStorage.getItem("bestScore") ?? "—"}%`;
+
+  document.getElementById("last").innerText =
+    `Última puntuación: ${localStorage.getItem("lastScore") ?? "—"}%`;
+}
+
+function otroTexto(){
+  textoOriginal = "";
+  document.getElementById("original").value = "";
+  campoTexto.value = "";
+  document.getElementById("result").innerText = "";
+  document.getElementById("comparison").innerHTML = "";
+
+  document.getElementById("s2").classList.remove("active");
+  document.getElementById("s1").classList.add("active");
+}
+
+renderStats();
+</script>
+
+</body>
+</html>
